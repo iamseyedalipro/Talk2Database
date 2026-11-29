@@ -27,6 +27,8 @@
   "sharedDashboardBy": "Shared dashboard by {{owner}}",
   "anotherUser": "another user",
   "privateDashboard": "Private dashboard",
+  "exportCsv": "Export CSV",
+  "exportRequiresResults": "Load all widgets successfully to export the dashboard.",
   "refreshAll": "Refresh all",
   "makePrivate": "Make private",
   "shareButton": "Share",

@@ -27,6 +27,8 @@
   "sharedDashboardBy": "داشبورد اشتراکی از {{owner}}",
   "anotherUser": "کاربری دیگر",
   "privateDashboard": "داشبورد خصوصی",
+  "exportCsv": "خروجی CSV",
+  "exportRequiresResults": "برای دریافت خروجی، همهٔ ابزارک‌ها باید با موفقیت بارگذاری شوند.",
   "refreshAll": "به‌روزرسانی همه",
   "makePrivate": "خصوصی کردن",
   "shareButton": "اشتراک‌گذاری",

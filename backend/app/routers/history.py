@@ -76,12 +76,7 @@ async def rerun_history(
             detail=f"Only single read-only SELECT statements may be executed: {exc}",
         ) from exc
 
-    settings = get_settings()
-    max_rows = (
-        min(payload.max_rows, settings.query_max_rows)
-        if payload.max_rows
-        else (settings.query_max_rows)
-    )
+    max_rows = get_settings().effective_max_rows(payload.max_rows)
 
     entry = QueryHistory(
         user_id=user.id,

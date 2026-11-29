@@ -152,8 +152,6 @@ export default function BrowsePage() {
     if (!trimmed || running || connectionId === null) return;
     setRunError(null);
     setRunning(true);
-    // Preview queries carry their own LIMIT; free-form queries fall back to the
-    // server-side row cap (query_max_rows).
     execute({ connection_id: connectionId, sql: trimmed })
       .then((res) => {
         setResult(res);

@@ -13,7 +13,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import computed_field
+from pydantic import Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -107,7 +107,7 @@ class Settings(BaseSettings):
     connections_secret_key: str = ""
 
     # -- Query guard rails ------------------------------------------------- #
-    query_max_rows: int = 1000
+    query_max_rows: int = Field(default=0, ge=0)
     query_timeout_seconds: int = 30
 
     # -- Admin audit feed -------------------------------------------------- #
@@ -156,6 +156,12 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    def effective_max_rows(self, requested: int | None) -> int | None:
+        """Combine an explicit request limit with the optional deployment ceiling."""
+        if not self.query_max_rows:
+            return requested
+        return min(requested, self.query_max_rows) if requested is not None else self.query_max_rows
 
     def validate_ai_config(self) -> None:
         """Fail fast (at startup) when AI configuration is incomplete."""

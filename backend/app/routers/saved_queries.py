@@ -173,8 +173,7 @@ async def run_saved_query(
             detail=f"Only single read-only SELECT statements may be executed: {exc}",
         ) from exc
 
-    cap = get_settings().query_max_rows
-    max_rows = min(payload.max_rows, cap) if payload.max_rows else cap
+    max_rows = get_settings().effective_max_rows(payload.max_rows)
 
     try:
         result = await run_in_threadpool(connector.run, safe_sql, max_rows)

@@ -26,11 +26,6 @@ from app.services.sql_guard import SqlGuardError
 router = APIRouter(prefix="/execute", tags=["execute"])
 
 
-def _effective_max_rows(requested: int | None) -> int:
-    cap = get_settings().query_max_rows
-    return min(requested, cap) if requested else cap
-
-
 def _validate(connector: Connector, sql: str) -> str:
     try:
         return connector.validate(sql)
@@ -108,7 +103,7 @@ async def execute(
 ) -> ExecuteResponse:
     _, connector = await load_connector(session, payload.connection_id, user)
     safe_sql = _validate(connector, payload.sql)
-    max_rows = _effective_max_rows(payload.max_rows)
+    max_rows = get_settings().effective_max_rows(payload.max_rows)
 
     try:
         result = await run_in_threadpool(connector.run, safe_sql, max_rows)
@@ -166,7 +161,7 @@ async def execute_csv(
 ) -> StreamingResponse:
     _, connector = await load_connector(session, payload.connection_id, user)
     safe_sql = _validate(connector, payload.sql)
-    max_rows = _effective_max_rows(payload.max_rows)
+    max_rows = get_settings().effective_max_rows(payload.max_rows)
     return StreamingResponse(
         connector.stream_csv(safe_sql, max_rows),
         media_type="text/csv",

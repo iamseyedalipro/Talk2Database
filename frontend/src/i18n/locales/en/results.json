@@ -18,6 +18,8 @@
   "summarizing": "Summarizing results…",
   "rows_one": "{{count}} row",
   "rows_other": "{{count}} rows",
+  "previousPage": "Previous",
+  "nextPage": "Next",
   "elapsedMs": "{{value}} ms",
   "truncated": "truncated",
   "truncatedTitle": "Result was truncated to the row limit",

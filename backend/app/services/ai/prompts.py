@@ -28,8 +28,7 @@ invent tables or columns.
 - When a column lists "allowed values", filter and compare using EXACTLY those \
 values (they are the only ones that exist in the data). Never invent a synonym \
 (e.g. use 'successful', not 'paid').
-- When the question implies a potentially large result and gives no limit, add a \
-sensible LIMIT.
+- Add a LIMIT only when the question calls for a bounded result, such as the top ten.
 - Quote identifiers only when necessary. Target {label} syntax.
 
 Deciding the `status` field:
