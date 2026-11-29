@@ -80,7 +80,7 @@ Every read-only connection (`app/db/userdata.py`) is hardened beyond the role it
 - `statement_timeout = QUERY_TIMEOUT_SECONDS` — a runaway or pathological query is aborted instead of hanging the panel.
 - `idle_in_transaction_session_timeout = QUERY_TIMEOUT_SECONDS` — abandoned transactions are reaped.
 
-Result size is bounded too: queries return at most `QUERY_MAX_ROWS` rows (the runner fetches `max_rows + 1` to flag truncation), and CSV export streams in batches so memory stays bounded.
+Interactive queries return all matching rows in memory by default. Set a positive `QUERY_MAX_ROWS` to cap results for your deployment. Query CSV downloads read from the database in batches.
 
 ---
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import ReactGridLayout, {
@@ -15,12 +15,14 @@ import {
   saveDashboardLayout,
   updateWidget,
 } from '../api/endpoints';
-import type { DashboardDetail, WidgetItem } from '../api/types';
+import { triggerBlobDownload } from '../api/client';
+import type { DashboardDetail, ExecuteResponse, WidgetItem } from '../api/types';
 import ShareDashboardModal from '../components/dashboard/ShareDashboardModal';
 import WidgetCard from '../components/dashboard/WidgetCard';
 import WidgetEditorModal, { type WidgetDraft } from '../components/dashboard/WidgetEditorModal';
 import { ErrorBanner, Spinner } from '../components/ui';
 import { useAuthStore } from '../store/auth';
+import { dashboardCsv } from '../utils/dashboardCsv';
 import { errorMessage } from '../utils/format';
 
 const GRID_COLS = 12;
@@ -57,6 +59,17 @@ export default function DashboardPage() {
   const [editorWidget, setEditorWidget] = useState<WidgetItem | null | 'new'>(null);
   const [sharing, setSharing] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
+
+  const [results, setResults] = useState<Record<number, ExecuteResponse>>({});
+  const onResult = useCallback((id: number, result: ExecuteResponse | null) => {
+    setResults((current) => {
+      if (result) return { ...current, [id]: result };
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }, []);
 
   const isNarrow = useIsNarrow();
   const { width, containerRef, mounted } = useContainerWidth();
@@ -160,6 +173,12 @@ export default function DashboardPage() {
 
   const sortedWidgets = [...dashboard.widgets].sort((a, b) => a.y - b.y || a.x - b.x);
 
+  const sections = sortedWidgets.flatMap((widget) => {
+    const result = results[widget.id];
+    return result ? [{ title: widget.title, result }] : [];
+  });
+  const exportReady = sections.length > 0 && sections.length === sortedWidgets.length;
+
   return (
     <div className="page dashboard-page">
       <section className="card">
@@ -183,6 +202,15 @@ export default function DashboardPage() {
               disabled={dashboard.widgets.length === 0}
             >
               ↻ {t('refreshAll')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              disabled={!exportReady}
+              title={exportReady ? undefined : t('exportRequiresResults')}
+              onClick={() => triggerBlobDownload(dashboardCsv(sections), dashboard.name + '.csv')}
+            >
+              {t('exportCsv')}
             </button>
             {canShare && (
               <button type="button" className="btn btn--secondary" onClick={() => setSharing(true)}>
@@ -232,6 +260,8 @@ export default function DashboardPage() {
                 widget={widget}
                 editing={editing && canEdit}
                 draggable={false}
+                result={results[widget.id]}
+                onResult={onResult}
                 refreshToken={refreshToken}
                 onEdit={(w) => setEditorWidget(w)}
                 onDelete={(w) => void handleDeleteWidget(w)}
@@ -258,6 +288,8 @@ export default function DashboardPage() {
                     dashboardId={dashboardId}
                     widget={widget}
                     editing={editing && canEdit}
+                    result={results[widget.id]}
+                    onResult={onResult}
                     refreshToken={refreshToken}
                     onEdit={(w) => setEditorWidget(w)}
                     onDelete={(w) => void handleDeleteWidget(w)}

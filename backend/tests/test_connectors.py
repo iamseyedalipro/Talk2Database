@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import csv
+import io
+from collections import namedtuple
 from decimal import Decimal
+from itertools import islice
+from unittest.mock import MagicMock
 
 import pytest
+from app.config import Settings
 from app.connectors import (
     ConnectionConfig,
     ConnectorError,
@@ -67,3 +73,41 @@ def test_to_jsonable_conversions() -> None:
     assert to_jsonable(b"\x00\xff") == "\\x00ff"
     assert to_jsonable(None) is None
     assert to_jsonable([1, 2]) == [1, 2]
+
+
+def test_query_limits_are_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("QUERY_MAX_ROWS", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.effective_max_rows(None) is None
+    assert settings.effective_max_rows(50) == 50
+    settings.query_max_rows = 300
+    assert settings.effective_max_rows(None) == 300
+    assert settings.effective_max_rows(400) == 300
+    assert settings.effective_max_rows(50) == 50
+
+
+@pytest.mark.parametrize("type_", ["postgres", "mysql", "mariadb"])
+@pytest.mark.parametrize("limit", [None, 2003, 1000])
+def test_run_and_csv_respect_optional_limits(
+    type_: str, limit: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connector = get_connector(_cfg(type_))
+    connection = MagicMock()
+    cur = connection.__enter__.return_value.cursor.return_value.__enter__.return_value
+    column = namedtuple("Column", ["name", "type_code"])
+    cur.description = [column("n", 23)]
+    rows = [(i,) for i in range(2003)]
+    cur.fetchall.return_value = rows
+    cur.fetchmany.side_effect = lambda size: rows[:size]
+    monkeypatch.setattr(connector, "_connect", lambda: connection)
+    count = limit or len(rows)
+    result = connector.run("SELECT n", limit)
+    assert result.row_count == count
+    assert result.rows == [[i] for i in range(count)]
+    assert result.truncated == (count < len(rows))
+
+    remaining = iter(rows)
+    cur.fetchmany.side_effect = lambda size: list(islice(remaining, size))
+    csv_rows = csv.reader(io.StringIO("".join(connector.stream_csv("SELECT n", limit))))
+    assert next(csv_rows) == ["n"]
+    assert list(csv_rows) == [[str(i)] for i in range(count)]

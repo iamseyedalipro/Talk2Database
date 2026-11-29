@@ -18,6 +18,8 @@
   "summarizing": "در حال خلاصه‌سازی نتایج…",
   "rows_one": "{{count}} ردیف",
   "rows_other": "{{count}} ردیف",
+  "previousPage": "قبلی",
+  "nextPage": "بعدی",
   "elapsedMs": "{{value}} میلی‌ثانیه",
   "truncated": "بریده‌شده",
   "truncatedTitle": "نتیجه تا سقف تعداد ردیف‌ها بریده شد",

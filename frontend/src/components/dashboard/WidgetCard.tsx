@@ -19,6 +19,8 @@ interface Props {
   draggable?: boolean;
   /** Bump to re-run the widget ("Refresh all"). */
   refreshToken: number;
+  result?: ExecuteResponse;
+  onResult: (id: number, result: ExecuteResponse | null) => void;
   onEdit?: (widget: WidgetItem) => void;
   onDelete?: (widget: WidgetItem) => void;
 }
@@ -51,30 +53,38 @@ export default function WidgetCard({
   editing,
   draggable = true,
   refreshToken,
+  result,
+  onResult,
   onEdit,
   onDelete,
 }: Props) {
   const { t } = useTranslation('dashboards');
-  const [result, setResult] = useState<ExecuteResponse | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSql, setShowSql] = useState(false);
   const [bodyRef, bodyHeight] = useMeasuredHeight();
 
-  const load = () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setError(null);
+    onResult(widget.id, null);
     runWidget(dashboardId, widget.id)
-      .then(setResult)
-      .catch((err) => {
-        setResult(null);
-        setError(errorMessage(err));
+      .then((data) => {
+        if (active) onResult(widget.id, data);
       })
-      .finally(() => setLoading(false));
-  };
-
-  // Run on mount, when the SQL/connection changes, and on "Refresh all".
-  useEffect(load, [dashboardId, widget.id, widget.sql, widget.connection_id, refreshToken]);
+      .catch((err) => {
+        if (active) setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      onResult(widget.id, null);
+    };
+  }, [dashboardId, widget.id, widget.sql, widget.connection_id, refreshToken, refresh, onResult]);
 
   const view = widget.viz.view;
 
@@ -108,7 +118,7 @@ export default function WidgetCard({
             className="widget-card__btn"
             title={t('refresh')}
             aria-label={t('refreshWidgetAria', { title: widget.title })}
-            onClick={load}
+            onClick={() => setRefresh((n) => n + 1)}
             disabled={loading}
           >
             ↻

@@ -172,7 +172,7 @@ async def _execute_tool_call(
         safe_sql = source.connector.validate(sql)
         step.sql = safe_sql
         result = await run_in_threadpool(
-            source.connector.run, safe_sql, min(_MAX_RESULT_ROWS, settings.query_max_rows)
+            source.connector.run, safe_sql, settings.effective_max_rows(_MAX_RESULT_ROWS)
         )
     except SqlGuardError as exc:
         step.error = f"Rejected by the read-only guard: {exc}"

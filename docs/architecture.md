@@ -83,7 +83,7 @@ Notes:
 - **Provider calls are synchronous SDK calls** wrapped in `run_in_threadpool`, so the async event loop is never blocked.
 - **`/api/ask` validates the generated SQL too** — a `422` is returned if the provider somehow returns something that is not a single read-only `SELECT`. The same validator runs again at execute time.
 - **History is created at preview time** with status `preview`, then updated to `success`/`error` after execution. Re-runs (`/api/history/{id}/rerun`) create a *new* history row linked via `rerun_of_id`, and may carry edited SQL.
-- **Row caps.** Results are capped at `min(requested, QUERY_MAX_ROWS)`; the runner fetches `max_rows + 1` to set a `truncated` flag without scanning the whole result.
+- **Row caps.** Queries return all matching rows by default. When a request or deployment sets a positive row limit, the runner uses the lower applicable limit and reads one extra row to detect truncation.
 
 ---
 

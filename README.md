@@ -40,7 +40,7 @@ It ships as a single `docker compose` bundle: a FastAPI + React panel and one Po
 - **Low, predictable AI cost.** The schema is introspected once per connection and reused as a cacheable prompt prefix; oversized schemas are trimmed to the tables most relevant to your question. See [docs/architecture.md](docs/architecture.md).
 - **Configurable AI provider.** Anthropic (Claude) or OpenAI, selected with one environment variable.
 - **Browse & Query.** A DBeaver-style page to explore a connection's schema and run your own SQL in a CodeMirror editor (still read-only-guarded).
-- **Results, charts & export.** Tabular results, simple charts (Recharts), and one-click CSV download.
+- **Results, charts & export.** Tabular results, simple charts (Recharts), and one-click CSV download. On a dashboard, **Export CSV** downloads the loaded tables and chart data in layout order, with each widget’s title and column headers.
 - **AI-explained results.** One click summarizes a result set and suggests the best chart. By default only column names/types and locally-computed aggregates are sent to the model (the no-row-data promise stays the default); `AI_ALLOW_SAMPLE_ROWS` opts into a small bounded sample.
 - **Cost preview.** Before running, see the planner's estimated cost/rows via `EXPLAIN` (not `EXPLAIN ANALYZE`) under the same read-only connection.
 - **Saved queries (Questions library).** Bookmark a vetted query and re-run it without re-asking the AI.
@@ -251,8 +251,10 @@ Every variable lives in `.env` (copied from `.env.example`). The panel and its m
 
 | Variable                | Default | Description                                                                 |
 | ----------------------- | ------- | --------------------------------------------------------------------------- |
-| `QUERY_MAX_ROWS`        | `1000`  | Maximum rows returned per query (also the cap for CSV export and re-runs).   |
+| `QUERY_MAX_ROWS`        | `0`     | Return all matching rows by default. A positive value caps results, CSV downloads, and reruns. |
 | `QUERY_TIMEOUT_SECONDS` | `30`    | Read-only session + `statement_timeout` (and idle-in-transaction timeout) applied to every query connection. |
+
+For an existing deployment with `QUERY_MAX_ROWS=1000` in `.env`, set it to `0` and recreate the API container to enable unlimited results.
 
 ### Admin audit feed
 

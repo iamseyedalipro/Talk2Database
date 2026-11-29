@@ -133,21 +133,22 @@ class PostgresConnector:
     def validate(self, query: str) -> str:
         return validate_select(query, dialect=self.dialect)
 
-    def run(self, query: str, max_rows: int) -> QueryResult:
+    def run(self, query: str, max_rows: int | None) -> QueryResult:
         try:
             with self._connect() as conn, conn.cursor() as cur:
                 start = time.monotonic()
                 cur.execute(query)
                 description = cur.description or []
                 columns = [(col.name, _type_name(col.type_code)) for col in description]
-                fetched = cur.fetchmany(max_rows + 1)
+                fetched = cur.fetchall() if max_rows is None else cur.fetchmany(max_rows + 1)
                 elapsed_ms = int((time.monotonic() - start) * 1000)
         except psycopg.Error as exc:
             raise ConnectorQueryError(str(exc)) from exc
 
-        truncated = len(fetched) > max_rows
-        data = fetched[:max_rows]
-        rows = [[to_jsonable(value) for value in row] for row in data]
+        truncated = max_rows is not None and len(fetched) > max_rows
+        if truncated:
+            fetched = fetched[:-1]
+        rows = [[to_jsonable(value) for value in row] for row in fetched]
         return QueryResult(
             columns=columns,
             rows=rows,
@@ -172,7 +173,7 @@ class PostgresConnector:
         plan = "" if payload is None else json.dumps(payload)
         return ExplainResult(cost=cost, rows=rows, plan=plan)
 
-    def stream_csv(self, query: str, max_rows: int) -> Iterator[str]:
+    def stream_csv(self, query: str, max_rows: int | None) -> Iterator[str]:
         import csv
         import io
 
@@ -186,18 +187,20 @@ class PostgresConnector:
             return chunk
 
         try:
-            with self._connect() as conn, conn.cursor() as cur:
+            with self._connect() as conn, conn.cursor(name="t2db_csv") as cur:
                 cur.execute(query)
                 writer.writerow([col.name for col in (cur.description or [])])
                 yield flush()
                 remaining = max_rows
-                while remaining > 0:
-                    batch = cur.fetchmany(min(_CSV_BATCH, remaining))
+                while remaining is None or remaining > 0:
+                    size = _CSV_BATCH if remaining is None else min(_CSV_BATCH, remaining)
+                    batch = cur.fetchmany(size)
                     if not batch:
                         break
                     for row in batch:
                         writer.writerow([to_jsonable(value) for value in row])
-                    remaining -= len(batch)
+                    if remaining is not None:
+                        remaining -= len(batch)
                     yield flush()
         except psycopg.Error as exc:
             raise ConnectorQueryError(str(exc)) from exc

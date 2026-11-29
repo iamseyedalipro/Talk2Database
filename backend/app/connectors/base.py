@@ -105,15 +105,15 @@ class Connector(Protocol):
         """Return a normalized, read-only-safe query or raise ``SqlGuardError``."""
         ...
 
-    def run(self, query: str, max_rows: int) -> QueryResult:
-        """Execute a validated read-only query and return up to ``max_rows`` rows."""
+    def run(self, query: str, max_rows: int | None) -> QueryResult:
+        """Execute a validated read-only query with an optional row limit."""
         ...
 
     def explain(self, query: str) -> ExplainResult:
         """Return the planner's cost/row estimate for a query without running it."""
         ...
 
-    def stream_csv(self, query: str, max_rows: int) -> Iterator[str]:
+    def stream_csv(self, query: str, max_rows: int | None) -> Iterator[str]:
         """Yield the validated query's result as CSV text (memory-bounded)."""
         ...
 
