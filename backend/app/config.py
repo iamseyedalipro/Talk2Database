@@ -12,9 +12,12 @@ from __future__ import annotations
 from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MCP_PATH = "/api/mcp"
 
 
 class AIProvider(StrEnum):
@@ -101,6 +104,16 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60
     jwt_algorithm: Literal["HS256"] = "HS256"
 
+    # -- ChatGPT MCP ------------------------------------------------------- #
+    mcp_enabled: bool = False
+    mcp_public_url: str = ""
+    mcp_oauth_issuer: str = ""
+    mcp_oauth_jwks_url: str = ""
+    mcp_oauth_subject: str = ""
+    mcp_oauth_scope: str = "mcp:read"
+    mcp_user_id: int = Field(default=0, ge=0)
+    mcp_connection_id: int = Field(default=0, ge=0)
+
     # -- Connection registry ---------------------------------------------- #
     # Fernet key used to encrypt data-source passwords at rest. Generate with:
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -162,6 +175,29 @@ class Settings(BaseSettings):
         if not self.query_max_rows:
             return requested
         return min(requested, self.query_max_rows) if requested is not None else self.query_max_rows
+
+    def validate_mcp_config(self) -> None:
+        urls = {
+            "MCP_PUBLIC_URL": self.mcp_public_url,
+            "MCP_OAUTH_ISSUER": self.mcp_oauth_issuer,
+            "MCP_OAUTH_JWKS_URL": self.mcp_oauth_jwks_url,
+        }
+        for name, value in urls.items():
+            parsed = urlsplit(value)
+            if (
+                parsed.scheme != "https"
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.fragment
+                or parsed.query
+            ):
+                raise ValueError(f"{name} must be an HTTPS URL without credentials or a query.")
+        if urlsplit(self.mcp_public_url).path != MCP_PATH:
+            raise ValueError(f"MCP_PUBLIC_URL must end in {MCP_PATH}.")
+        if not (self.mcp_oauth_subject.strip() and self.mcp_user_id and self.mcp_connection_id):
+            raise ValueError("Set MCP_OAUTH_SUBJECT, MCP_USER_ID and MCP_CONNECTION_ID.")
+        if self.mcp_oauth_scope.split() != [self.mcp_oauth_scope]:
+            raise ValueError("MCP_OAUTH_SCOPE must be one nonempty scope.")
 
     def validate_ai_config(self) -> None:
         """Fail fast (at startup) when AI configuration is incomplete."""
