@@ -18,6 +18,7 @@ It ships as a single `docker compose` bundle: a FastAPI + React panel and one Po
 - [Quickstart](#quickstart)
 - [Environment reference](#environment-reference)
 - [Connecting a database](#connecting-a-database)
+- [Connect to ChatGPT over MCP](docs/chatgpt-mcp.md)
 - [Security model](#security-model)
 - [Local development](#local-development)
 - [Project structure](#project-structure)

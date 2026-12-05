@@ -5,16 +5,18 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import Route
 
 from app import __version__
 from app.config import get_settings
+from app.mcp_server import create_mcp_server
 from app.routers import (
     admin_audit,
     admin_usage,
@@ -74,15 +76,15 @@ def _build_api_router() -> APIRouter:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Run the in-process scheduler (daily Clarity fetch) with the app."""
+    """Run the scheduler and optional MCP transport with the app."""
     disabled = bool(os.environ.get("T2D_DISABLE_SCHEDULER"))
-    if not disabled:
-        await start_scheduler()
-    try:
-        yield
-    finally:
+    async with AsyncExitStack() as stack:
+        if app.state.mcp_server is not None:
+            await stack.enter_async_context(app.state.mcp_server.session_manager.run())
         if not disabled:
-            stop_scheduler()
+            await start_scheduler()
+            stack.callback(stop_scheduler)
+        yield
 
 
 def _mount_spa(app: FastAPI) -> None:
@@ -133,6 +135,16 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(_build_api_router())
+    app.state.mcp_server = None
+    if settings.mcp_enabled:
+        mcp_server = create_mcp_server(settings)
+        mcp_app = mcp_server.streamable_http_app()
+        app.state.mcp_server = mcp_server
+        # Keep the SDK's auth middleware on both the exact MCP and metadata paths.
+        for route in mcp_app.routes:
+            if isinstance(route, Route):
+                methods = sorted(route.methods) if route.methods is not None else None
+                app.router.routes.append(Route(route.path, mcp_app, methods=methods))
     _mount_spa(app)
     return app
 
